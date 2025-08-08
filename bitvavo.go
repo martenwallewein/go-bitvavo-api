@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/gorilla/websocket"
 	"io/ioutil"
 	"net/http"
 	"net/url"
@@ -16,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gorilla/websocket"
 )
 
 var rateLimitRemaining = 1000
@@ -129,8 +130,8 @@ type Ticker24h struct {
 }
 
 type TickerPriceResponse struct {
-	Action   string        `json:"action"`
-	Response []TickerPrice `json:"response"`
+	Action   string      `json:"action"`
+	Response TickerPrice `json:"response"`
 }
 
 type TickerPrice struct {
@@ -502,7 +503,7 @@ type Websocket struct {
 	publicTradesChannel      chan []PublicTrades
 	candlesChannel           chan []Candle
 	ticker24hChannel         chan []Ticker24h
-	tickerPriceChannel       chan []TickerPrice
+	tickerPriceChannel       chan TickerPrice
 	tickerBookChannel        chan []TickerBook
 	placeOrderChannel        chan Order
 	getOrderChannel          chan Order
@@ -839,9 +840,10 @@ func (bitvavo Bitvavo) Ticker24h(options map[string]string) ([]Ticker24h, error)
 }
 
 // optional body parameters: limit:(amount, price, postOnly), market:(amount, amountQuote, disableMarketProtection)
-//                           stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
-//                           stopLossLimit/takeProfitLimit:(amount, price, postOnly, triggerType, triggerReference, triggerAmount)
-//                           all orderTypes: timeInForce, selfTradePrevention, responseRequired
+//
+//	stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
+//	stopLossLimit/takeProfitLimit:(amount, price, postOnly, triggerType, triggerReference, triggerAmount)
+//	all orderTypes: timeInForce, selfTradePrevention, responseRequired
 func (bitvavo Bitvavo) PlaceOrder(market string, side string, orderType string, body map[string]string) (Order, error) {
 	requestBody := normalizeRequestBody(body)
 	requestBody["market"] = market
@@ -875,8 +877,9 @@ func (bitvavo Bitvavo) GetOrder(market string, orderId string) (Order, error) {
 }
 
 // Optional body parameters: limit:(amount, amountRemaining, price, timeInForce, selfTradePrevention, postOnly)
-//               untriggered stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
-//                           stopLossLimit/takeProfitLimit: (amount, price, postOnly, triggerType, triggerReference, triggerAmount)
+//
+//	untriggered stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
+//	            stopLossLimit/takeProfitLimit: (amount, price, postOnly, triggerType, triggerReference, triggerAmount)
 func (bitvavo Bitvavo) UpdateOrder(market string, orderId string, body map[string]string) (Order, error) {
 	requestBody := normalizeRequestBody(body)
 	requestBody["market"] = market
@@ -1565,8 +1568,8 @@ func (ws *Websocket) Ticker24h(options map[string]string) chan []Ticker24h {
 }
 
 // options: market
-func (ws *Websocket) TickerPrice(options map[string]string) chan []TickerPrice {
-	ws.tickerPriceChannel = make(chan []TickerPrice, 100)
+func (ws *Websocket) TickerPrice(options map[string]string) chan TickerPrice {
+	ws.tickerPriceChannel = make(chan TickerPrice, 100)
 	options["action"] = "getTickerPrice"
 	myMessage, _ := json.Marshal(options)
 	ws.conn.WriteMessage(websocket.TextMessage, []byte(myMessage))
@@ -1602,9 +1605,10 @@ func (ws *Websocket) sendPrivate(msg []byte) {
 }
 
 // optional body parameters: limit:(amount, price, postOnly), market:(amount, amountQuote, disableMarketProtection)
-//                           stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
-//                           stopLossLimit/takeProfitLimit:(amount, price, postOnly, triggerType, triggerReference, triggerAmount)
-//                           all orderTypes: timeInForce, selfTradePrevention, responseRequired
+//
+//	stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
+//	stopLossLimit/takeProfitLimit:(amount, price, postOnly, triggerType, triggerReference, triggerAmount)
+//	all orderTypes: timeInForce, selfTradePrevention, responseRequired
 func (ws *Websocket) PlaceOrder(market string, side string, orderType string, body map[string]string) chan Order {
 	ws.placeOrderChannel = make(chan Order, 100)
 	requestBody := normalizeRequestBody(body)
@@ -1657,8 +1661,9 @@ func (ws *Websocket) GetOrder(market string, orderId string) chan Order {
 }
 
 // Optional body parameters: limit:(amount, amountRemaining, price, timeInForce, selfTradePrevention, postOnly)
-//               untriggered stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
-//                           stopLossLimit/takeProfitLimit: (amount, price, postOnly, triggerType, triggerReference, triggerAmount)
+//
+//	untriggered stopLoss/takeProfit:(amount, amountQuote, disableMarketProtection, triggerType, triggerReference, triggerAmount)
+//	            stopLossLimit/takeProfitLimit: (amount, price, postOnly, triggerType, triggerReference, triggerAmount)
 func (ws *Websocket) UpdateOrder(market string, orderId string, body map[string]string) chan Order {
 	ws.updateOrderChannel = make(chan Order, 100)
 	requestBody := normalizeRequestBody(body)
